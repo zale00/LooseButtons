@@ -113,6 +113,7 @@ read_globals = {
     "hooksecurefunc",
     "issecretvalue",
     "issecurevariable",
+    "LibStub",
     "GameTooltip_SetTitle",
     "GameTooltip_AddNormalLine",
     "securecall",
@@ -167,6 +168,7 @@ local combat_stubs = {
 
 files["LooseBags/devcheck/check_combat_layout.lua"] = combat_stubs
 files["LooseBags/devcheck/check_combat_use.lua"] = combat_stubs
+files["LooseBags/devcheck/check_drag_out.lua"] = combat_stubs
 
 -- tools/check_*.lua stand in for the client. They assign the client globals
 -- they stub, so those names are writable there. A name that is read but never

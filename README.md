@@ -7,7 +7,9 @@ Drop next to another button and it snaps flush. Green edges show the link before
 **Also in the mix**
 
 - Icons tint like the default action bar. Blue means not enough power, gray means it cannot be used, and full color means it can. `/loose tint` turns that off.
-- Themes and scale (including Character & info launchers)
+- Resize every button with the Button size slider at the top of the Loose Buttons tab, from 50% to 200%. Character & info launchers can have their own size.
+- Five themes, with a separate one for Character & info launchers if you want it.
+- Masque skins, if you have Masque installed
 - Layouts you can save, share (`LB1!...`), and swap per character
 - Keybinds. Hit Edit, hover a button, then press a key, a mouse button, the wheel, or a controller button. Blizzard's Quick Keybind does the same thing.
 - Macros and consumables land like spells. Launchers open your usual panels. Blizzard blocks those clicks in combat.

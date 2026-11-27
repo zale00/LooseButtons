@@ -469,6 +469,29 @@ local function PlaceByAnchors(anchors, frames, order)
 	end
 end
 
+local function AttachTip(frame, tip, note)
+	frame:HookScript("OnEnter", function(self)
+		if type(GameTooltip) ~= "table" or type(GameTooltip.SetOwner) ~= "function" or type(GameTooltip_SetTitle) ~= "function" then
+			return
+		end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, tip.title)
+		if type(GameTooltip_AddNormalLine) == "function" then
+			GameTooltip_AddNormalLine(GameTooltip, tip.text, true)
+			local extra = note and note()
+			if type(extra) == "string" then
+				GameTooltip_AddNormalLine(GameTooltip, extra, true)
+			end
+		end
+		GameTooltip:Show()
+	end)
+	frame:HookScript("OnLeave", function()
+		if type(GameTooltip) == "table" and type(GameTooltip.Hide) == "function" then
+			GameTooltip:Hide()
+		end
+	end)
+end
+
 local function ShowSectionScale(header)
 	if not header.check then
 		local check = CreateFrame("CheckButton", nil, header, "UICheckButtonTemplate")
@@ -481,7 +504,8 @@ local function ShowSectionScale(header)
 			LB.ApplyScale(LB.CurrentScale())
 		end)
 		header.check = check
-		EnsureCheckLabel(header, "checkLabel", "Scale")
+		AttachTip(check, Logic.SETTINGS_TIPS.sectionScale)
+		EnsureCheckLabel(header, "checkLabel", "Size")
 		local slider = CreateFrame("Frame", nil, header, "MinimalSliderWithSteppersTemplate")
 		slider:SetSize(Logic.SECTION_STACK.sliderW, Logic.SECTION_STACK.sliderH)
 		local label = MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label
@@ -510,6 +534,10 @@ local function ShowSectionScale(header)
 			inner:HookScript("OnValueChanged", OnChanged)
 		elseif type(slider.HookScript) == "function" then
 			slider:HookScript("OnValueChanged", OnChanged)
+		end
+		AttachTip(slider, Logic.SETTINGS_TIPS.sectionScale)
+		if type(inner) == "table" then
+			AttachTip(inner, Logic.SETTINGS_TIPS.sectionScale)
 		end
 		header.sectionSlider = slider
 	end
@@ -546,7 +574,7 @@ local function ShowSectionScale(header)
 		end
 		header.sectionTheme = dropdown
 	end
-	local scaleLabel = EnsureCheckLabel(header, "checkLabel", "Scale")
+	local scaleLabel = EnsureCheckLabel(header, "checkLabel", "Size")
 	local themeLabel = EnsureCheckLabel(header, "themeCheckLabel", "Theme")
 	local row = Logic.SectionRow(scaleLabel:GetStringWidth(), themeLabel:GetStringWidth())
 	local frames = {
@@ -688,25 +716,6 @@ local function NewHeader(content)
 	return header
 end
 
-local function AttachTip(frame, tip)
-	frame:HookScript("OnEnter", function(self)
-		if type(GameTooltip) ~= "table" or type(GameTooltip.SetOwner) ~= "function" or type(GameTooltip_SetTitle) ~= "function" then
-			return
-		end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, tip.title)
-		if type(GameTooltip_AddNormalLine) == "function" then
-			GameTooltip_AddNormalLine(GameTooltip, tip.text, true)
-		end
-		GameTooltip:Show()
-	end)
-	frame:HookScript("OnLeave", function()
-		if type(GameTooltip) == "table" and type(GameTooltip.Hide) == "function" then
-			GameTooltip:Hide()
-		end
-	end)
-end
-
 local function LayoutLabel()
 	return Logic.Layouts.ActiveName(LB.Account(), LB.CharKey()) or Logic.BLANK_LAYOUT
 end
@@ -716,12 +725,11 @@ local function EnsureSettings(header)
 	local tips = Logic.SETTINGS_TIPS
 	EnsureCheckLabel(header, "themeLabel", "Theme")
 	EnsureCheckLabel(header, "layoutLabel", "Layout")
-	EnsureCheckLabel(header, "scaleLabel", "Scale")
+	EnsureCheckLabel(header, "scaleLabel", "Button size")
 	local dropdown = CreateFrame("DropdownButton", "LooseButtonsTheme", header, "WowStyle1DropdownTemplate")
 	dropdown:SetSize(stack.dropW, stack.dropH)
-	local theme = Logic.THEMES[LB.CurrentTheme()]
 	if dropdown.SetDefaultText then
-		dropdown:SetDefaultText(theme.title)
+		dropdown:SetDefaultText(LB.ThemeText(LB.CurrentTheme()))
 	end
 	if MenuUtil and MenuUtil.CreateRadioMenu then
 		local rows = {}
@@ -731,12 +739,12 @@ local function EnsureSettings(header)
 			rows[i] = { Logic.THEMES[id].title, id }
 		end
 		MenuUtil.CreateRadioMenu(dropdown, function(id)
-			return LB.CurrentTheme() == id
+			return not LB.SkinActive() and LB.CurrentTheme() == id
 		end, function(id)
 			LB.ApplyTheme(id)
 		end, unpack(rows))
 	end
-	AttachTip(dropdown, tips.theme)
+	AttachTip(dropdown, tips.theme, LB.SkinNote)
 	LB.themeDropdown = dropdown
 	local layout = CreateFrame("DropdownButton", "LooseButtonsLayout", header, "WowStyle1DropdownTemplate")
 	layout:SetSize(stack.dropW, stack.dropH)

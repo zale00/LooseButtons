@@ -307,6 +307,9 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
 		if LB.pendingScale and not InCombatLockdown() then
 			LB.ApplyScale(LB.DB().scale)
 		end
+		if LB.pendingSkin and not InCombatLockdown() then
+			LB.SkinResync()
+		end
 		if LB.pending and not InCombatLockdown() then
 			local pending = LB.pending
 			LB.pending = nil

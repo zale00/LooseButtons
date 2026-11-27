@@ -1,5 +1,12 @@
 # LooseButtons
 
+## 0.1.15
+
+- Masque can skin action buttons and the Backpack button. Pick a skin under Loose Buttons in Masque's options. Nothing changes if Masque is not installed.
+- Buttons stay where you put them when the game reports no realm name. Before, those characters lost their placement at logout.
+- The size slider is now labelled Button size, and its tooltip says what it does. It resizes every placed button from 50% to 200%, as before.
+- Key text, item counts, the Quick Keybind highlight, the Backpack border, and the menu-button plate now grow and shrink with the slider.
+
 ## 0.1.13
 
 - The Loose Buttons tab looks like a spellbook page. Icons line up with Blizzard's column and wear the spellbook icon frame. A row lights up when you point at it. Menu buttons such as Talents and Guild show on their button plate.

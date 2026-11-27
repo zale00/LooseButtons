@@ -284,16 +284,30 @@ local function BindingFromKey(key)
 	return Logic.BindingToken(key, IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown())
 end
 
+local function AnchorHotkey(button, scale)
+	local hot = button.hotkey
+	if not hot or (LB.SecureBlocked and LB.SecureBlocked(hot)) then
+		return
+	end
+	hot:ClearAllPoints()
+	hot:SetPoint("TOPLEFT", button, "TOPLEFT", 4 * scale, -5 * scale)
+	hot:SetPoint("TOPRIGHT", button, "TOPRIGHT", -4 * scale, -5 * scale)
+	hot:SetHeight(10 * scale)
+	local text = button.hotkeyText
+	text:SetAllPoints(hot)
+	if text.SetTextScale then
+		text:SetTextScale(scale)
+	end
+end
+
 local function AttachHotkey(button)
 	local hot = CreateFrame("Button", nil, button)
-	hot:SetSize(37, 10)
-	hot:SetPoint("TOPRIGHT", -4, -5)
 	hot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local text = hot:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
-	text:SetAllPoints()
 	text:SetJustifyH("RIGHT")
 	button.hotkey = hot
 	button.hotkeyText = text
+	AnchorHotkey(button, 1)
 	hot:SetScript("OnReceiveDrag", ReceiveCatalogDrop)
 	hot:SetScript("OnClick", function(self, mouseButton)
 		local record = LB.Find(button.lbKind or "spell", button.lbSlot)
@@ -614,8 +628,7 @@ end
 local function EnsureQuickKeybind(button, name)
 	if not button.QuickKeybindHighlightTexture then
 		local tex = button:CreateTexture(nil, "OVERLAY")
-		tex:SetPoint("CENTER")
-		tex:SetSize(46, 45)
+		tex:SetAllPoints(button)
 		tex:SetColorTexture(1, 0.82, 0, 0.35)
 		tex:Hide()
 		button.QuickKeybindHighlightTexture = tex
@@ -744,6 +757,7 @@ end)
 
 LB.ApplyKey = ApplyKey
 LB.AttachHotkey = AttachHotkey
+LB.AnchorHotkey = AnchorHotkey
 LB.AttachTooltip = AttachTooltip
 LB.Defer = Defer
 LB.EndBind = EndBind

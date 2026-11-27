@@ -10,7 +10,7 @@ end
 local function MicroPlate(button)
 	if not button.plate then
 		button.plate = button:CreateTexture(nil, "BACKGROUND")
-		button.plate:SetPoint("CENTER")
+		button.plate:SetAllPoints(button)
 	end
 	return button.plate
 end
@@ -198,7 +198,7 @@ local function AnchorCooldown(button)
 	if not cooldown or not icon or not cooldown.ClearAllPoints then
 		return
 	end
-	if LB.SecureBlocked and LB.SecureBlocked(cooldown) then
+	if LB.Skinned(button) or (LB.SecureBlocked and LB.SecureBlocked(cooldown)) then
 		return
 	end
 	local record = button.lbKind and LB.Find(button.lbKind, button.lbSlot)
@@ -232,10 +232,7 @@ local function RaiseCooldown(button)
 	AnchorCooldown(button)
 end
 
-local function PlaceCount(button)
-	if LB.SecureBlocked and LB.SecureBlocked(button) then
-		return
-	end
+local function EnsureCount(button)
 	if not button.lbCount then
 		local frame = CreateFrame("Frame", nil, button)
 		if frame.EnableMouse then
@@ -245,6 +242,16 @@ local function PlaceCount(button)
 		text:SetJustifyH("RIGHT")
 		button.lbCount = frame
 		button.lbCountText = text
+	end
+end
+
+local function PlaceCount(button, scale)
+	if LB.SecureBlocked and LB.SecureBlocked(button) then
+		return
+	end
+	EnsureCount(button)
+	if LB.Skinned(button) then
+		return
 	end
 	local icon = button.icon or button
 	local frame = button.lbCount
@@ -256,6 +263,9 @@ local function PlaceCount(button)
 	local text = button.lbCountText
 	text:ClearAllPoints()
 	text:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -2, 2)
+	if scale and text.SetTextScale then
+		text:SetTextScale(scale)
+	end
 end
 
 local function ItemCount(payload)
@@ -439,7 +449,7 @@ local function PaintUsability(icon, record, look)
 end
 
 local function PaintItemCount(button, record)
-	PlaceCount(button)
+	PlaceCount(button, record and LB.ScaleOf(record))
 	local text = button.lbCountText
 	local icon = button.icon
 	local look
@@ -666,7 +676,7 @@ local function PaintStockAction(button, icon)
 	SetIconMask(button, true, maskW, maskH)
 end
 
-local function PaintThemedFace(button, paint, icon, theme)
+local function SetFaceTexture(button, paint, icon)
 	if paint.chrome == "micro" and paint.portrait and type(SetPortraitTexture) == "function" then
 		LB.PaintPortrait(button.icon)
 	elseif paint.chrome == "micro" and paint.normal and button.icon.SetAtlas then
@@ -679,6 +689,10 @@ local function PaintThemedFace(button, paint, icon, theme)
 			button.icon:SetTexture(texture)
 		end
 	end
+end
+
+local function PaintThemedFace(button, paint, icon, theme)
+	SetFaceTexture(button, paint, icon)
 	ApplyChrome(button, Logic.ThemeSpec(theme))
 	local crop = Logic.ThemeSpec(theme).crop
 	if crop > 0 and paint.chrome ~= "micro" and button.icon.SetTexCoord then
@@ -688,11 +702,7 @@ local function PaintThemedFace(button, paint, icon, theme)
 	WirePressFeedback(button, frameW, frameH, theme)
 end
 
-local function PaintFace(button, paint, icon, theme)
-	theme = Logic.NormalizeTheme(theme or LB.CurrentTheme())
-	local chrome = paint.chrome
-	local stock = Logic.StockTheme(theme)
-	button.icon:ClearAllPoints()
+local function ResetFace(button)
 	if button.icon.SetTexCoord then
 		button.icon:SetTexCoord(0, 1, 0, 1)
 	end
@@ -708,11 +718,29 @@ local function PaintFace(button, paint, icon, theme)
 	if button.lbPressFill then
 		button.lbPressFill:Hide()
 	end
+end
+
+-- Masque owns a skinned button's layout. The mouse-up repaint runs in combat,
+-- so this path sets only the texture and never calls Masque.
+local function PaintFace(button, paint, icon, theme)
+	theme = Logic.NormalizeTheme(theme or LB.CurrentTheme())
+	if LB.Skinned(button) then
+		button.icon:Show()
+		SetFaceTexture(button, paint, icon)
+		if paint.chrome == "action" then
+			ApplyActionOverlay(button)
+		end
+		return
+	end
+	local chrome = paint.chrome
+	local stock = Logic.StockTheme(theme)
+	button.icon:ClearAllPoints()
+	ResetFace(button)
 	if stock and chrome == "micro" then
 		HideChrome(button)
 		local plate = MicroPlate(button)
 		plate:Show()
-		plate:SetAtlas(paint.plate, true)
+		plate:SetAtlas(paint.plate)
 		if paint.portrait and type(SetPortraitTexture) == "function" then
 			button:SetPushedAtlas("UI-HUD-MicroMenu-ButtonBG-Down")
 			button.icon:Show()
@@ -789,7 +817,7 @@ local function ApplyTheme(id)
 	live.theme = Logic.NormalizeTheme(id)
 	local theme = live.theme
 	if LB.themeDropdown and LB.themeDropdown.SetDefaultText then
-		LB.themeDropdown:SetDefaultText(Logic.THEMES[theme].title)
+		LB.themeDropdown:SetDefaultText(LB.ThemeText(theme))
 	end
 	RepaintPlaced()
 end
@@ -803,7 +831,20 @@ local function ApplyLauncherTheme(id)
 	RepaintPlaced()
 end
 
+local function StripFace(button)
+	ResetFace(button)
+	HideChrome(button)
+	if button.border then
+		button.border:Hide()
+	end
+	if button.plate then
+		button.plate:Hide()
+	end
+end
+
 LB.ApplyActionOverlay = ApplyActionOverlay
+LB.EnsureCount = EnsureCount
+LB.StripFace = StripFace
 LB.UpdateUsability = UpdateUsability
 LB.ApplyLauncherTheme = ApplyLauncherTheme
 LB.ApplyTheme = ApplyTheme

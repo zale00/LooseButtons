@@ -5,8 +5,7 @@ local function NewFace(parent, name, template)
 	local button = CreateFrame("Button", name, parent, template)
 	button.icon = button:CreateTexture(nil, "ARTWORK")
 	button.border = button:CreateTexture(nil, "OVERLAY")
-	button.border:SetPoint("CENTER")
-	button.border:SetSize(46, 45)
+	button.border:SetAllPoints(button)
 	button:SetMovable(true)
 	button:RegisterForDrag("LeftButton")
 	button:SetClampedToScreen(true)
@@ -122,6 +121,13 @@ function LB.WireLauncher(button, record)
 	button:SetAttribute("clickbutton1", nil)
 end
 
+local function Resize(button, record)
+	local scale = LB.ScaleOf(record)
+	button:SetSize(Logic.ButtonExtent(record, scale))
+	LB.AnchorHotkey(button, scale)
+	LB.SkinSync(button, record)
+end
+
 local function Configure(button, record)
 	if not button or InCombatLockdown() then
 		return
@@ -135,11 +141,11 @@ local function Configure(button, record)
 		record.chrome = paint.chrome
 		record.atlas = paint.atlas
 		record.portrait = paint.portrait and true or nil
-		button:SetSize(Logic.ButtonExtent(record, LB.ScaleOf(record)))
+		Resize(button, record)
 		LB.PaintFace(button, paint, nil, LB.ThemeOf(record))
 		LB.WireLauncher(button, record)
 	else
-		button:SetSize(Logic.ButtonExtent(record, LB.ScaleOf(record)))
+		Resize(button, record)
 		if record.kind == "spell" or (record.kind == "pet" and record.petCast == "spell") then
 			button:SetAttribute("type", "spell")
 			button:SetAttribute("spell", tostring(record.payload))
@@ -409,7 +415,7 @@ local function ApplyScale(scale)
 		local record = list[i]
 		local button = LB.ButtonFor(record)
 		if button then
-			button:SetSize(Logic.ButtonExtent(record, LB.ScaleOf(record)))
+			Resize(button, record)
 			PlaceButton(button, record)
 		end
 	end

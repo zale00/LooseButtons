@@ -50,10 +50,15 @@ Logic.SETTINGS_STACK = {
 	sliderH = 40,
 }
 
+Logic.MASQUE_LABEL = "Masque"
+Logic.MASQUE_TIP = "Masque is drawing some of these buttons. This theme applies to the rest. Turn off the Loose Buttons groups in Masque to use it everywhere."
+Logic.MASQUE_RELOAD = "Masque skin removed. Type /reload if a button still shows skin art."
+
 Logic.SETTINGS_TIPS = {
 	theme = { title = "Button theme", text = "How placed buttons are drawn." },
 	layout = { title = "Layout", text = "Switch, save, share, or delete a saved set of buttons." },
-	scale = { title = "Button scale", text = "Size of every placed button." },
+	scale = { title = "Button size", text = "Drag to resize every placed button, from 50% to 200%. Snapped buttons stay flush." },
+	sectionScale = { title = "Character & info size", text = "Check this to give these buttons their own size. Unchecked, they follow Button size." },
 }
 
 -- Corners are offsets from the spellbook frame. The content x values put the
@@ -2265,8 +2270,11 @@ function Logic.CharKey(name, realm)
 	if type(issecretvalue) == "function" and (issecretvalue(name) or issecretvalue(realm)) then
 		return nil
 	end
-	if type(name) ~= "string" or name == "" or type(realm) ~= "string" or realm == "" then
+	if type(name) ~= "string" or name == "" then
 		return nil
+	end
+	if type(realm) ~= "string" then
+		realm = ""
 	end
 	return name .. "-" .. realm
 end

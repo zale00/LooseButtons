@@ -3,8 +3,9 @@
 ## Notes: All the buttons. Not a bar.
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## Author: Loose Buttons
-## Version: 0.1.13
+## Version: 0.1.15
 ## SavedVariables: LooseButtonsDB
+## OptionalDeps: Masque
 ## X-Flavor: Mainline
 ## X-Curse-Project-ID: 1714504
 
@@ -13,6 +14,7 @@
 Logic.lua
 LooseButtons.lua
 Chrome.lua
+Skin.lua
 Binds.lua
 Place.lua
 CatalogDialogs.lua
