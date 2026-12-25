@@ -279,4 +279,93 @@ out=$(env -u GITHUB_ACTIONS -u CF_API_KEY \
   bash "$script")
 assert_eq "$(decision_line "$out")" "decision kick interface game" "interface and game"
 
+
+# The Gethe SHA lookup, against a local remote. curl always fails here, as it did
+# when api.github.com returned 403. git fails the first $FAKE_GIT_FAILS ls-remote calls.
+look=$(mktemp -d)
+lsrc=$(new_tree "$look/tree")
+lwiki="$look/wiki"
+lcf="$look/cf"
+base_wiki >"$lwiki"
+base_cf >"$lcf"
+gethe="$look/gethe"
+git init -q -b main "$gethe"
+git -C "$gethe" config user.email "t@example.com"
+git -C "$gethe" config user.name "t"
+git -C "$gethe" commit -q --allow-empty -m forever
+git -C "$gethe" branch forever
+tip=$(git -C "$gethe" rev-parse refs/heads/forever)
+git -C "$gethe" commit -q --allow-empty -m main
+git -C "$gethe" tag forever
+git -C "$gethe" branch other/forever
+mkdir "$look/bin"
+printf '#!/bin/sh\nexit 22\n' >"$look/bin/curl"
+cat >"$look/bin/git" <<'EOF'
+#!/usr/bin/env bash
+if [[ $1 == ls-remote ]]; then
+  printf 'x\n' >>"$FAKE_GIT_CALLS"
+  if (( $(wc -l <"$FAKE_GIT_CALLS") <= FAKE_GIT_FAILS )); then
+    echo 'fatal: unable to access remote: 503' >&2
+    exit 128
+  fi
+fi
+exec "$REAL_GIT" "$@"
+EOF
+chmod +x "$look/bin/curl" "$look/bin/git"
+
+# The key and sink are set, so a wrong SHA would kick.
+lookup_agent() {
+  local fails=$1
+  rm -f "$look/calls" "$look/body.json"
+  env -u GITHUB_ACTIONS -u CF_API_KEY -u FOREVER_GETHE_SHA \
+    PATH="$look/bin:$PATH" \
+    REAL_GIT="$(command -v git)" \
+    FAKE_GIT_CALLS="$look/calls" \
+    FAKE_GIT_FAILS="$fails" \
+    FOREVER_REPO="$lsrc" \
+    FOREVER_WIKI_FILE="$lwiki" \
+    FOREVER_CF_FILE="$lcf" \
+    FOREVER_GETHE_TEXT='1.60.1.70170' \
+    FOREVER_GETHE_REMOTE="$gethe" \
+    FOREVER_RETRY_DELAY=0 \
+    CURSOR_API_KEY='test-key' \
+    FOREVER_AGENT_SINK="$look/body.json" \
+    bash "$script" 2>/dev/null
+}
+
+expect_lookup_refused() {
+  local name=$1 fails=$2 out status
+  set +e
+  out=$(lookup_agent "$fails")
+  status=$?
+  set -e
+  assert_eq "$status" "1" "$name exit"
+  assert_eq "$out" "decision refuse gethe-sha" "$name line"
+  assert_eq "$(wc -l <"$look/calls")" "3" "$name tries"
+  [[ ! -f $look/body.json ]] || fail "$name posted"
+  cmp -s "$look/state" "$lsrc/.github/forever-agent-state" || fail "$name rewrote state"
+}
+
+base_state | sed "s/^gethe=.*/gethe=${tip}/" >"$look/state"
+cp "$look/state" "$lsrc/.github/forever-agent-state"
+out=$(lookup_agent 0) || fail "lookup exit"
+assert_eq "$(decision_line "$out")" "decision noop" "lookup same sha"
+assert_eq "$(wc -l <"$look/calls")" "1" "lookup tries"
+out=$(lookup_agent 2) || fail "lookup recovery exit"
+assert_eq "$(decision_line "$out")" "decision noop" "lookup recovers"
+[[ ! -f $look/body.json ]] || fail "lookup recovery posted"
+cmp -s "$look/state" "$lsrc/.github/forever-agent-state" || fail "lookup recovery rewrote state"
+
+# The seen SHA is stale here, so only the refusal stops a kick.
+base_state >"$look/state"
+cp "$look/state" "$lsrc/.github/forever-agent-state"
+expect_lookup_refused "lookup down" 3
+git -C "$gethe" branch -q -m forever gone
+expect_lookup_refused "lookup branch missing" 0
+git -C "$gethe" branch -q -m gone forever
+
+out=$(lookup_agent 1) || fail "lookup kick exit"
+assert_eq "$(decision_line "$out")" "decision kick gethe" "lookup new sha"
+assert_eq "$(sed -n 's/^gethe=//p' "$lsrc/.github/forever-agent-state")" "$tip" "lookup state sha"
+
 printf 'ok\n'

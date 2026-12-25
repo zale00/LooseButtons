@@ -9,10 +9,31 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 agent_repo='https://github.com/zale00/LooseButtons'
 agent_model='grok-4.7-xhigh-fast'
+gethe_remote='https://github.com/Gethe/wow-ui-source.git'
 
 state_get() {
   local key=$1 file=$2
   sed -n "s/^${key}=//p" "$file" | head -n 1 | tr -d '\r'
+}
+
+# Prints the commit at the tip of Gethe's forever branch, or fails after three tries.
+# Reads the git remote because api.github.com allows 60 unauthenticated requests an
+# hour per IP, and hosted runners share IPs, so that lookup returned 403 at random.
+fetch_gethe_sha() {
+  local remote=${FOREVER_GETHE_REMOTE:-$gethe_remote} delay=${FOREVER_RETRY_DELAY:-5}
+  local try refs sha
+  for try in 1 2 3; do
+    if refs=$(GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --exit-code "$remote" refs/heads/forever); then
+      sha=$(awk '$2 == "refs/heads/forever" { print $1; exit }' <<<"$refs")
+      if [[ $sha =~ ^[0-9a-f]{40}$ ]]; then
+        printf '%s\n' "$sha"
+        return 0
+      fi
+    fi
+    printf 'notice gethe-sha try %s failed\n' "$try" >&2
+    (( try == 3 )) || sleep $((delay * try))
+  done
+  return 1
 }
 
 cf_signal_name() {
@@ -218,9 +239,7 @@ agent_main() {
   if [[ -n ${FOREVER_GETHE_SHA:-} ]]; then
     gethe_sha=$FOREVER_GETHE_SHA
   else
-    gethe_sha=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
-      'https://api.github.com/repos/Gethe/wow-ui-source/commits/forever' |
-      python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])') || die "gethe-sha"
+    gethe_sha=$(fetch_gethe_sha) || die "gethe-sha"
   fi
 
   if [[ -n ${FOREVER_CF_FILE:-} ]]; then
